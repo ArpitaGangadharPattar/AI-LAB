@@ -1,0 +1,50 @@
+import random
+
+
+class VacuumAgent:
+
+  def __init__(self):
+ self.environment = {
+        "A": random.choice(["Clean", "Dirty"]),
+        "B": random.choice(["Clean", "Dirty"]),
+    }
+   
+    self.location = random.choice(["A", "B"])
+
+  def perceive_and_act(self):
+    print(f"Initial Environment: {self.environment}")
+    print(f"Agent starts at Location: {self.location}\n")
+
+  
+    for step in range(1, 3):
+      status = self.environment[self.location]
+      print(f"Step {step}: Percept -> (Location: {self.location}, Status: {status})")
+
+    
+      if status == "Dirty":
+        print("Action: SUCK (Cleaning the room)")
+        self.environment[self.location] = "Clean"
+      elif self.location == "A":
+        print("Action: MOVE RIGHT (Moving to Room B)")
+        self.location = "B"
+      elif self.location == "B":
+        print("Action: MOVE LEFT (Moving to Room A)")
+        self.location = "A"
+
+      
+      if status == "Dirty":
+        if self.location == "A":
+          print("Action: MOVE RIGHT (Moving to Room B)")
+          self.location = "B"
+        else:
+          print("Action: MOVE LEFT (Moving to Room A)")
+          self.location = "A"
+
+      print(f"Current Environment: {self.environment}\n")
+
+    print(f"Final Environment: {self.environment}")
+
+
+
+agent = VacuumAgent()
+agent.perceive_and_act()
