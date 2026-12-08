@@ -1,0 +1,74 @@
+import math
+import random
+
+
+def count_diagonal_conflicts(board: list[int]) -> int:
+    """Count pairs of queens attacking each other along diagonals."""
+    n = len(board)
+    conflicts = 0
+    for i in range(n):
+        for j in range(i + 1, n):
+            if abs(board[i] - board[j]) == abs(i - j):
+                conflicts += 1
+    return conflicts
+
+
+def simulated_annealing_8_queens(
+    n: int = 8,
+    initial_temp: float = 100.0,
+    cooling_rate: float = 0.995,
+    min_temp: float = 1e-5,
+    max_steps: int = 100_000,
+) -> tuple[list[int], int]:
+    """Solve the N-Queens problem using Simulated Annealing."""
+    # Start with a random permutation of columns 0..n-1 (0 row/column conflicts)
+    current_board = list(range(n))
+    random.shuffle(current_board)
+    current_cost = count_diagonal_conflicts(current_board)
+
+    best_board = current_board[:]
+    best_cost = current_cost
+    temp = initial_temp
+
+    for _ in range(max_steps):
+        if best_cost == 0 or temp < min_temp:
+            break
+
+        # Generate a neighbor by swapping two random rows' columns
+        neighbor = current_board[:]
+        i, j = random.sample(range(n), 2)
+        neighbor[i], neighbor[j] = neighbor[j], neighbor[i]
+
+        neighbor_cost = count_diagonal_conflicts(neighbor)
+        delta = neighbor_cost - current_cost
+
+        # Accept better states always; accept worse states probabilistically
+        if delta < 0 or random.random() < math.exp(-delta / temp):
+            current_board = neighbor
+            current_cost = neighbor_cost
+
+            if current_cost < best_cost:
+                best_board = current_board[:]
+                best_cost = current_cost
+
+        # Cool down temperature
+        temp *= cooling_rate
+
+    return best_board, best_cost
+
+
+def print_board(board: list[int]) -> None:
+    """Display the chessboard with 'Q' for queens and '.' for empty squares."""
+    n = len(board)
+    for row in range(n):
+        line = ["Q" if col == board[row] else "." for col in range(n)]
+        print(" ".join(line))
+
+
+if __name__ == "__main__":
+    random.seed(42)
+    solution, conflicts = simulated_annealing_8_queens()
+
+    print(f"Column positions (row 0 to 7): {solution}")
+    print(f"Remaining conflicts: {conflicts}\n")
+    print_board(solution)
