@@ -1,0 +1,117 @@
+import copy
+
+def is_variable(term):
+    return isinstance(term, str) and term.startswith("?")
+
+def substitute(theta, statement):
+    
+    predicate, args = statement
+    new_args = [theta.get(arg, arg) for arg in args]
+    return (predicate, tuple(new_args))
+
+def unify(x, y, theta=None):
+
+    if theta is None:
+        theta = {}
+    if x == y:
+        return theta
+    elif is_variable(x):
+        return unify_var(x, y, theta)
+    elif is_variable(y):
+        return unify_var(y, x, theta)
+    elif isinstance(x, tuple) and isinstance(y, tuple) and len(x) == len(y):
+        if x[0] != y[0]: 
+            return None
+        for a, b in zip(x[1], y[1]):
+            theta = unify(a, b, theta)
+            if theta is None:
+                return None
+        return theta
+    return None
+
+def unify_var(var, x, theta):
+    if var in theta:
+        return unify(theta[var], x, theta)
+    elif x in theta:
+        return unify(var, theta[var], theta)
+    else:
+        new_theta = theta.copy()
+        new_theta[var] = x
+        return new_theta
+
+def match_premises(premises, facts, theta=None):
+
+    if theta is None:
+        theta = {}
+    if not premises:
+        return [theta]
+    
+    first_premise = substitute(theta, premises[0])
+    results = []
+    for fact in facts:
+        new_theta = unify(first_premise, fact, theta)
+        if new_theta is not None:
+            results.extend(match_premises(premises[1:], facts, new_theta))
+    return results
+
+def forward_chaining(facts, rules, query):
+
+    known_facts = set(facts)
+    
+    for fact in known_facts:
+        if unify(fact, query) is not None:
+            return True
+
+    step = 1
+    while True:
+        new_facts = set()
+        
+        for premises, conclusion in rules:
+
+            substitutions = match_premises(premises, known_facts)
+            
+            for theta in substitutions:
+                inferred_fact = substitute(theta, conclusion)
+                
+                if inferred_fact not in known_facts and inferred_fact not in new_facts:
+                    print(f"[Step {step}] Inferred: {inferred_fact[0]}{inferred_fact[1]}")
+                    new_facts.add(inferred_fact)
+                    
+                    if unify(inferred_fact, query) is not None:
+                        return True
+        
+        if not new_facts:
+            return False
+            
+        known_facts.update(new_facts)
+        step += 1
+
+facts = [
+    ("Owns", ("Nono", "M1")),
+    ("Missile", ("M1",)),
+    ("American", ("West",)),
+    ("Enemy", ("Nono", "America"))
+]
+
+rules = [
+    
+    ([("Missile", ("?x",))], ("Weapon", ("?x",))),
+ 
+    ([("Enemy", ("?x", "America"))], ("Hostile", ("?x",))),
+
+    ([("Missile", ("?x",)), ("Owns", ("Nono", "?x"))], ("Sells", ("West", "?x", "Nono"))),
+    
+    ([
+        ("American", ("?x",)),
+        ("Weapon", ("?y",)),
+        ("Sells", ("?x", "?y", "?z")),
+        ("Hostile", ("?z",))
+    ], ("Criminal", ("?x",)))
+]
+
+query = ("Criminal", ("West",))
+
+print(f"Proving Query: {query[0]}{query[1]}\n" + "-"*35)
+result = forward_chaining(facts, rules, query)
+print("-" * 35)
+print(f"Query Proven: {result}")
