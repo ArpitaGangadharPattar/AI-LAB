@@ -1,0 +1,179 @@
+import re
+
+class Variable:
+
+  def __init__(self, name):
+    self.name = name
+
+  def __repr__(self):
+    return self.name
+
+  def __eq__(self, other):
+    return isinstance(other, Variable) and self.name == other.name
+
+  def __hash__(self):
+    return hash(('Var', self.name))
+
+
+class Constant:
+
+  def __init__(self, name):
+    self.name = name
+
+  def __repr__(self):
+    return self.name
+
+  def __eq__(self, other):
+    return isinstance(other, Constant) and self.name == other.name
+
+  def __hash__(self):
+    return hash(('Const', self.name))
+
+
+class Function:
+
+  def __init__(self, name, args):
+    self.name = name
+    self.args = tuple(args)  
+
+  def __repr__(self):
+    args_str = ', '.join(map(str, self.args))
+    return f'{self.name}({args_str})'
+
+  def __eq__(self, other):
+    return (
+        isinstance(other, Function)
+        and self.name == other.name
+        and self.args == other.args
+    )
+
+  def __hash__(self):
+    return hash(('Func', self.name, self.args))
+
+
+def parse_expression(expr_str):
+
+  expr_str = expr_str.replace(' ', '')
+
+   match = re.match(r'^([a-zA-Z0-9_]+)(.*)$', expr_str)
+  if match:
+    func_name = match.group(1)
+    args_str = match.group(2)
+
+      args = []
+    bracket_level = 0
+    current_arg = []
+    for char in args_str:
+      if char == ',' and bracket_level == 0:
+        args.append(parse_expression(''.join(current_arg)))
+        current_arg = []
+      else:
+        if char == '(':
+          bracket_level += 1
+        elif char == ')':
+          bracket_level -= 1
+        current_arg.append(char)
+
+    if current_arg:
+      args.append(parse_expression(''.join(current_arg)))
+
+    return Function(func_name, args)
+
+  if expr_str[0].islower():
+    return Variable(expr_str)
+  else:
+    return Constant(expr_str)
+
+
+
+def occurs_check(var, expr, theta):
+ 
+  if var == expr:
+    return True
+  elif isinstance(expr, Variable) and expr in theta:
+    return occurs_check(var, theta[expr], theta)
+  elif isinstance(expr, Function):
+    return any(occurs_check(var, arg, theta) for arg in expr.args)
+  return False
+
+
+def unify_var(var, x, theta):
+ 
+  if var in theta:
+    return unify(theta[var], x, theta)
+  elif isinstance(x, Variable) and x in theta:
+    return unify(var, theta[x], theta)
+  elif occurs_check(var, x, theta):
+    return None  
+  else:
+       new_theta = theta.copy()
+    new_theta[var] = x
+    return new_theta
+
+
+def unify(x, y, theta=None):
+
+  if theta is None:
+    theta = {}
+
+  if theta is None:
+    return None
+  elif x == y:
+    return theta
+  elif isinstance(x, Variable):
+    return unify_var(x, y, theta)
+  elif isinstance(y, Variable):
+    return unify_var(y, x, theta)
+  elif isinstance(x, Function) and isinstance(y, Function):
+    if x.name != y.name or len(x.args) != len(y.args):
+      return None
+    for arg_x, arg_y in zip(x.args, y.args):
+      theta = unify(arg_x, arg_y, theta)
+      if theta is None:
+        return None
+    return theta
+  else:
+    return None
+
+
+def apply_substitution(expr, theta):
+
+  if isinstance(expr, Variable):
+    if expr in theta:
+      return apply_substitution(theta[expr], theta)
+    return expr
+  elif isinstance(expr, Function):
+    new_args = [apply_substitution(arg, theta) for arg in expr.args]
+    return Function(expr.name, new_args)
+  return expr
+
+
+if __name__ == '__main__':
+  test_cases = [
+      
+      ('Knows(John, x)', 'Knows(y, Bill)'),
+
+      ('Knows(John, x)', 'Knows(y, Mother(y))'),
+      
+      ('P(x, g(x), f(z))', 'P(f(y), g(f(A)), f(B))'),
+      
+      ('P(x, x)', 'P(y, f(y))'),
+      
+      ('Knows(John, x)', 'Knows(Alice, Bill)'),
+      
+      ('P(x, y)', 'P(A, B, C)'),
+  ]
+
+  for expr1_str, expr2_str in test_cases:
+    e1 = parse_expression(expr1_str)
+    e2 = parse_expression(expr2_str)
+
+    print(f'Unifying: {e1}  AND  {e2}')
+    mgu = unify(e1, e2)
+
+    if mgu is not None:
+      print(f'  -> Success! MGU: {mgu}')
+      print(f'  -> Unified Form: {apply_substitution(e1, mgu)}\n')
+    else:
+      print('  -> Failure: Expressions cannot be unified.\n')
+
